@@ -6,6 +6,7 @@ Handles spatial feature extraction and POI proximity calculations
 """
 
 import numpy as np
+import pandas as pd
 import geopandas as gpd
 from typing import Dict, Optional
 
@@ -140,18 +141,22 @@ class FeatureEngineeringService:
         print("\n  [6d] Calculating POI Accessibility Score...")
 
         gdf_cent = rdtr_data.centroid_dataframe.copy()
-        eps = 1e-6
         accessibility_scores = []
 
         for cat, weight in self.config.POI_WEIGHTS.items():
             col_dist = f"dist_{cat.lower().replace(' ', '_').replace('&', 'and')}"
             if col_dist in gdf_cent.columns:
-                acc_score = weight / (eps + gdf_cent[col_dist] / 1000)
+                # Use log scaling: closer POI = higher score
+                # Formula: weight * log1p(50 / (dist_km + 0.1))
+                dist_km = gdf_cent[col_dist] / 1000
+                dist_km = dist_km.clip(lower=0.1, upper=50)  # Cap between 0.1-50 km
+                acc_score = weight * np.log1p(50 / (dist_km + 0.1))
                 accessibility_scores.append(acc_score)
 
         if accessibility_scores:
-            gdf_cent["poi_accessibility_score"] = np.concat(accessibility_scores, axis=1).sum(axis=1)
-            print(f"         POI Accessibility Score: mean={gdf_cent['poi_accessibility_score'].mean():.6f}")
+            gdf_cent["poi_accessibility_score"] = pd.concat(accessibility_scores, axis=1).sum(axis=1)
+            print(f"         POI Accessibility Score: mean={gdf_cent['poi_accessibility_score'].mean():.4f}")
+            print(f"         POI Accessibility Score: min={gdf_cent['poi_accessibility_score'].min():.4f}, max={gdf_cent['poi_accessibility_score'].max():.4f}")
         else:
             gdf_cent["poi_accessibility_score"] = 0.0
             print("         No POI accessibility features computed")
@@ -186,10 +191,17 @@ class FeatureEngineeringService:
         else:
             gdf_cent["poi_accessibility_norm"] = 0.0
 
-        # Bonus = log1p(accessibility_score)
-        gdf_cent["poi_bonus"] = np.log1p(gdf_cent["poi_accessibility_score"])
+        # Normalize to 0-5 range
+        score_min = gdf_cent["poi_accessibility_score"].min()
+        score_max = gdf_cent["poi_accessibility_score"].max()
+        score_range = score_max - score_min
 
-        print(f"         POI Bonus (log1p scale):")
+        if score_range > 0:
+            gdf_cent["poi_bonus"] = 5.0 * (gdf_cent["poi_accessibility_score"] - score_min) / score_range
+        else:
+            gdf_cent["poi_bonus"] = 0.0
+
+        print(f"         POI Bonus (0-5 scale):")
         print(f"         mean={gdf_cent['poi_bonus'].mean():.2f}, "
               f"min={gdf_cent['poi_bonus'].min():.2f}, "
               f"max={gdf_cent['poi_bonus'].max():.2f}")

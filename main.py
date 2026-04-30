@@ -18,7 +18,6 @@ Usage:
 """
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -34,7 +33,6 @@ from src.services import (
     RankingService,
 )
 from src.presenters import VisualizationPresenter, MapPresenter
-from src.utils import persistence
 
 
 def run_full_pipeline(config: Config):
@@ -102,6 +100,7 @@ def run_full_pipeline(config: Config):
         ("investment_ranking.csv", "FULL RANKING dengan info regulasi"),
         ("investment_map.html", "Interactive Map"),
         (Path(model_path).name, "Trained Models (joblib)"),
+        (Path(ranking_path).name, "Investment Ranking CSV"),
     ]
 
     for fname, desc in outputs:

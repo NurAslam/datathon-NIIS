@@ -1,10 +1,3 @@
-"""
-================================================================================
-CONFIGURATION MODULE
-Centralized configuration using dataclasses for easy maintenance
-================================================================================
-"""
-
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict
@@ -23,21 +16,21 @@ class Config:
     CACHE_DIR: Path = field(init=False)
 
     def __post_init__(self):
-        self.SHAPE_DIR = self.PROJECT_ROOT / "rdtr-data"
-        self.POI_PATH = self.PROJECT_ROOT / "poi.csv"
+        self.SHAPE_DIR = self.PROJECT_ROOT / "data/rdtr-data"
+        self.POI_PATH = self.PROJECT_ROOT / "data/poi.csv"
         self.OUTPUT_DIR = self.PROJECT_ROOT / "output"
         self.MODEL_DIR = self.PROJECT_ROOT / "models"
         self.CACHE_DIR = self.PROJECT_ROOT / "cache"
 
         # Ensure directories exist
-        for directory in [self.OUTPUT_DIR, self.MODEL_DIR, self.CACHE_DIR]:
+        for directory in [self.SHAPE_DIR, self.OUTPUT_DIR, self.MODEL_DIR, self.CACHE_DIR]:
             directory.mkdir(parents=True, exist_ok=True)
 
     # Feature importance display
     TOP_N_FEATURE_IMPORTANCE: int = 5
 
     # POI settings
-    POI_BONUS_MAX: float = 2.0
+    POI_BONUS_MAX: float = 5.0
 
     # POI Weights (investment importance by category)
     POI_WEIGHTS: Dict[str, float] = field(default_factory=lambda: {

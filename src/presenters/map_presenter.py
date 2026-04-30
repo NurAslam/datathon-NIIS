@@ -60,9 +60,23 @@ class MapPresenter:
         gdf_map_wgs = gdf_map.to_crs(epsg=4326)
         gdf_poi_wgs = poi_data.geodataframe.to_crs(epsg=4326)
 
-        # Center map on data
-        center_lat = gdf_map_wgs.geometry.centroid.y.mean()
-        center_lon = gdf_map_wgs.geometry.centroid.x.mean()
+        # Drop non-serializable columns and keep only needed ones
+        cols_to_keep = ["NAMOBJ", "NAMZON", "KODZON", "geometry",
+                        "predicted_label", "pred_proba", "SKORTOTALL",
+                        "SKOR_adjusted", "poi_bonus", "ranking_score",
+                        "KDB_num", "KLB_num", "KDH_num", "KTB_num", "Luas_Ha"]
+        cols_to_keep = [c for c in cols_to_keep if c in gdf_map_wgs.columns]
+        gdf_map_wgs = gdf_map_wgs[cols_to_keep].copy()
+
+        # Convert numeric columns to float to ensure serializability
+        for col in gdf_map_wgs.columns:
+            if col != "geometry" and gdf_map_wgs[col].dtype != "object":
+                gdf_map_wgs[col] = gdf_map_wgs[col].astype(float)
+
+        # Center map on data (using bounds instead of centroid for geographic CRS)
+        bounds = gdf_map_wgs.total_bounds
+        center_lat = (bounds[1] + bounds[3]) / 2
+        center_lon = (bounds[0] + bounds[2]) / 2
 
         m = folium.Map(
             location=[center_lat, center_lon],
@@ -101,10 +115,11 @@ class MapPresenter:
             )
         ).add_to(m)
 
-        # Add top 10 markers
+        # Add top 10 markers (get centroid via projected CRS)
+        gdf_top10_proj = gdf_map_wgs.to_crs(epsg=32750).centroid.to_crs(epsg=4326)
         gdf_top10_wgs = gdf_map_wgs.nlargest(10, "ranking_score")
-        for _, row in gdf_top10_wgs.iterrows():
-            centroid = row.geometry.centroid
+        for i, (_, row) in enumerate(gdf_top10_wgs.iterrows()):
+            centroid = gdf_top10_proj.iloc[i]
             popup_html = self._create_marker_popup(row)
             folium.Marker(
                 location=[centroid.y, centroid.x],
